@@ -1,4 +1,4 @@
-name: Download Excel via Delegated Auth
+name: Download Excel via App-Only Auth
 
 on:
   schedule:
@@ -19,7 +19,7 @@ jobs:
         persist-credentials: true
 
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: '3.11'
 
@@ -27,14 +27,20 @@ jobs:
       run: |
         pip install requests openpyxl
 
-    - name: Download via Delegated Authentication
+    # App-only client credentials. There is no REFRESH_TOKEN secret any more:
+    # the previous delegated flow expired every 90 days and printed a usable
+    # token into this public log on every successful run.
+    - name: Download from SharePoint
       env:
         TENANT_ID: ${{ secrets.TENANT_ID }}
         CLIENT_ID: ${{ secrets.CLIENT_ID }}
         CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
-        REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        SHAREPOINT_HOSTNAME: ${{ vars.SHAREPOINT_HOSTNAME }}
+        SHAREPOINT_SITE_PATH: ${{ vars.SHAREPOINT_SITE_PATH }}
+        SHAREPOINT_LIBRARY: ${{ vars.SHAREPOINT_LIBRARY }}
+        SHAREPOINT_FOLDER: ${{ vars.SHAREPOINT_FOLDER }}
       run: |
-        python download_delegated.py
+        python download_app_only.py
 
     - name: Build stats_latest.json for Our Impact dashboard
       run: |
@@ -45,5 +51,5 @@ jobs:
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
         git add data/
-        git commit -m "Update Excel file via delegated auth - $(date)" || exit 0
+        git commit -m "Update Excel file via app-only auth - $(date)" || exit 0
         git push
