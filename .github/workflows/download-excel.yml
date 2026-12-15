@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write   # so the token countdown can raise and close an issue
 
     steps:
     - name: Checkout repository
@@ -27,23 +28,51 @@ jobs:
       run: |
         pip install requests openpyxl
 
+    # continue-on-error so that a failure still reaches the alert step below.
+    # The job is failed explicitly at the end, so GitHub's own notification
+    # still fires and the run is not silently green.
     - name: Download via Delegated Authentication
+      id: download
+      continue-on-error: true
       env:
         TENANT_ID: ${{ secrets.TENANT_ID }}
         CLIENT_ID: ${{ secrets.CLIENT_ID }}
         CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
         REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        TOKEN_ISSUED: ${{ vars.TOKEN_ISSUED }}
       run: |
         python download_delegated.py
 
     - name: Build stats_latest.json for Our Impact dashboard
+      if: steps.download.outcome == 'success'
       run: |
         python build_stats.py
 
     - name: Commit and Push Changes
+      if: always()
       run: |
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
-        git add data/
-        git commit -m "Update Excel file via delegated auth - $(date)" || exit 0
+        if [ "${{ steps.download.outcome }}" = "success" ]; then
+          git add data/
+          git commit -m "Update Excel file via delegated auth - $(date)" || exit 0
+        else
+          # The workbooks are untouched on a failed run. Commit only the token
+          # status, so the countdown survives to the next run.
+          git add data/token_status.json
+          git commit -m "Record token status - $(date)" || exit 0
+        fi
         git push
+
+    - name: Report token health
+      if: always()
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        python alert_token_status.py
+
+    - name: Fail the run if the download failed
+      if: steps.download.outcome != 'success'
+      run: |
+        echo "The OneDrive download failed. See the token health issue for what to do."
+        exit 1
