@@ -6,8 +6,11 @@ REFRESH_TOKEN repository secret so the value never has to be copied by hand.
 
     python get_refresh_token.py
 
-No administrator rights are needed: delegated Files.Read.All is a
-user-consentable permission.
+Sign in as the account that OWNS the workbooks and set this pipeline up
+originally, not as yourself. Entra records consent per account: signing in as a
+colleague who has never consented to this app lands on "Need admin approval",
+even though the app is already working for someone else. Use --account to be
+sure.
 
 Requires: pip install requests, and the GitHub CLI (gh) if you want the secret
 written for you.
@@ -118,6 +121,10 @@ def main():
                         help='repository whose REFRESH_TOKEN secret to update')
     parser.add_argument('--print-token', action='store_true',
                         help='print the token instead of storing it (avoid: it ends up in scrollback)')
+    parser.add_argument('--account', default='',
+                        help='sign in as this account, e.g. someone@aphrc.org. Consent in '
+                             'Entra is recorded per account, so this must be the account that '
+                             'owns the workbooks and has already consented to this app.')
     args = parser.parse_args()
 
     tenant = (os.environ.get('TENANT_ID') or input('Tenant ID: ')).strip()
@@ -128,21 +135,31 @@ def main():
         return 1
 
     base = 'https://login.microsoftonline.com/%s/oauth2/v2.0' % tenant
-    auth_url = base + '/authorize?' + urllib.parse.urlencode({
+    params = {
         'client_id': client,
         'response_type': 'code',
         'redirect_uri': REDIRECT_URI,
         'response_mode': 'query',
         'scope': SCOPE,
         'prompt': 'select_account',
-    })
+    }
+    if args.account:
+        # Entra records consent per account. Signing in as the wrong colleague
+        # lands on "Need admin approval" even when the app is already consented
+        # to by the account that owns the files.
+        params['login_hint'] = args.account
+        print('[*] Signing in as %s.' % args.account)
+    auth_url = base + '/authorize?' + urllib.parse.urlencode(params)
 
     code = capture_code(auth_url)
     if not code:
-        print('\n[!] If Entra complained about the redirect URI, add')
-        print('    %s' % REDIRECT_URI)
+        print('\n[!] Two things commonly go wrong here.')
+        print('    "Need admin approval": consent is recorded per account, and the')
+        print('    account you signed in as has none. Re-run with --account set to')
+        print('    the colleague who owns the workbooks and set this up originally.')
+        print('    "Redirect URI does not match": add %s' % REDIRECT_URI)
         print('    to the app registration under Authentication, '
-              'Mobile and desktop applications. An app owner can do this.')
+              'Mobile and desktop applications.')
         return 1
 
     print('[*] Exchanging the authorization code for tokens...')

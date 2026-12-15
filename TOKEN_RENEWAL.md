@@ -16,8 +16,19 @@ lands. You will be reminded: a GitHub issue opens 21 days ahead and counts down.
 
 ## Doing it
 
-You need the tenant ID, client ID and client secret of the app registration.
-You do **not** need to be an administrator.
+You need the tenant ID, client ID and client secret of the app registration,
+and you must sign in as **the account that owns the workbooks**, which is the
+account that consented to this app when it was first set up.
+
+That last part matters more than it looks. Entra records consent per account,
+not per app. Signing in as a different colleague lands on "Need admin approval"
+even though the pipeline has been working for years, because that person has
+never consented to this app and APHRC restricts who may consent to unverified
+apps. Pass `--account` so the right identity is used:
+
+```
+python get_refresh_token.py --account someone@aphrc.org
+```
 
 ```
 git clone https://github.com/kgideon781/Download-Excel-File-to-OneDrive.git
@@ -54,10 +65,17 @@ http://localhost:8400/callback
 
 An owner of the app registration can do this. It does not need an administrator.
 
-**"AADSTS65001: The user or administrator has not consented"** means the account
-you signed in with has not yet consented to `Files.Read.All`. The consent prompt
-appears on first sign-in; accept it. This permission is user-consentable, so no
-administrator is involved.
+**"Need admin approval"**, or **"AADSTS65001: The user or administrator has not
+consented"**, means the account you signed in as has no consent on record for
+this app. Microsoft's own default for delegated `Files.Read.All` is that no
+admin consent is needed, but a tenant can override that, and APHRC does: the app
+registration is an unverified publisher, and user consent is restricted.
+
+Sign in as the account that set the pipeline up and the existing consent
+applies, with no administrator involved. If that account no longer works, then
+consent itself has gone, and an administrator has to grant it. At that point ask
+them for app-only instead (pull request #1), because it removes this renewal
+entirely rather than making you repeat it every 90 days.
 
 ## If gh is not installed
 
