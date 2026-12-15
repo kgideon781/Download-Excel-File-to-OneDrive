@@ -16,15 +16,19 @@ lands. You will be reminded: a GitHub issue opens 21 days ahead and counts down.
 
 ## Doing it
 
-You need the tenant ID, client ID and client secret of the app registration,
-and you must sign in as **the account that owns the workbooks**, which is the
-account that consented to this app when it was first set up.
+You need the tenant ID, client ID and client secret of the app registration.
 
-That last part matters more than it looks. Entra records consent per account,
-not per app. Signing in as a different colleague lands on "Need admin approval"
-even though the pipeline has been working for years, because that person has
-never consented to this app and APHRC restricts who may consent to unverified
-apps. Pass `--account` so the right identity is used:
+**The client ID must be the exact value in the `CLIENT_ID` repository secret.**
+The organisation has more than one app registration, and the older renewal
+notes circulating as a Word document list two different ones: the "Configuration
+Details" block and Step 1 name a *different* app from the one every token
+exchange in the same document uses. Consent is granted per app registration, so
+authorizing against the wrong one produces **"Need admin approval"** on an app
+described as *unverified*, even though the pipeline has been running happily for
+years. That error nearly always means the wrong client ID, not a real permission
+problem. Nothing about the account, and no administrator, is involved.
+
+If you do need to pick a particular account at the sign-in prompt:
 
 ```
 python get_refresh_token.py --account someone@aphrc.org
@@ -54,28 +58,20 @@ A successful run closes the open token issue by itself.
 
 ## If the browser step fails
 
-**"The redirect URI specified in the request does not match"** means the app
-registration does not list the loopback address. In Entra, open the app
-registration, go to Authentication, add a platform of **Mobile and desktop
-applications**, and add:
+**"Need admin approval"**, on an app shown as *unverified*: check the client ID
+first. Consent is recorded against one app registration, and the organisation
+has more than one. Authorizing against an app nobody has ever consented to
+produces exactly this screen. Use the value in the `CLIENT_ID` secret.
 
-```
-http://localhost:8400/callback
-```
+Only if that same client ID still fails has consent genuinely gone, and an
+administrator has to grant it. At that point ask them for app-only instead
+(pull request #1), because it removes this renewal entirely rather than making
+you repeat it every 90 days.
 
-An owner of the app registration can do this. It does not need an administrator.
-
-**"Need admin approval"**, or **"AADSTS65001: The user or administrator has not
-consented"**, means the account you signed in as has no consent on record for
-this app. Microsoft's own default for delegated `Files.Read.All` is that no
-admin consent is needed, but a tenant can override that, and APHRC does: the app
-registration is an unverified publisher, and user consent is restricted.
-
-Sign in as the account that set the pipeline up and the existing consent
-applies, with no administrator involved. If that account no longer works, then
-consent itself has gone, and an administrator has to grant it. At that point ask
-them for app-only instead (pull request #1), because it removes this renewal
-entirely rather than making you repeat it every 90 days.
+**"Invalid redirect_uri"**: the app registers `http://localhost:8080`, with no
+path after it, which is what this script uses. If it was changed, pass the
+registered value or re-add that one under Authentication, Mobile and desktop
+applications.
 
 ## If gh is not installed
 

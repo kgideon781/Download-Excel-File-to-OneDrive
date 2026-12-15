@@ -31,8 +31,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import requests
 
 SCOPE = 'https://graph.microsoft.com/Files.Read.All offline_access'
-PORT = 8400
-REDIRECT_URI = 'http://localhost:%d/callback' % PORT
+
+# Must match a redirect URI registered on the app, exactly, including the
+# absence of a trailing path. 8080 is what the original CARTA-Token-Refresh
+# helper used, so it is the one already registered.
+PORT = 8080
+REDIRECT_URI = 'http://localhost:%d' % PORT
 DEFAULT_REPO = 'kgideon781/Download-Excel-File-to-OneDrive'
 LIFETIME_DAYS = 90
 
@@ -129,6 +133,12 @@ def main():
 
     tenant = (os.environ.get('TENANT_ID') or input('Tenant ID: ')).strip()
     client = (os.environ.get('CLIENT_ID') or input('Client ID: ')).strip()
+    # Consent lives on a specific app registration. Authorizing against a
+    # different one of the organisation's apps produces "Need admin approval"
+    # even though the pipeline has been running happily for years. This must be
+    # the same value as the CLIENT_ID repository secret.
+    print('[*] Using client %s...%s. This MUST match the CLIENT_ID secret.'
+          % (client[:8], client[-4:]) if len(client) > 12 else '[*] Using the client id given.')
     secret = (os.environ.get('CLIENT_SECRET') or getpass.getpass('Client secret (hidden): ')).strip()
     if not (tenant and client and secret):
         print('[X] Tenant ID, client ID and client secret are all required.')
