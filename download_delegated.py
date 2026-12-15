@@ -2,7 +2,10 @@ import requests
 import os
 import json
 import glob
+import re
 from datetime import datetime
+
+import token_status
 
 def get_access_token_delegated():
     """Get access token using refresh token (delegated permissions) with improved error handling"""
@@ -31,30 +34,45 @@ def get_access_token_delegated():
 
         if response.status_code != 200:
             print(f"[X] Authentication failed: {response.status_code}")
+            description = ''
             try:
                 error_data = response.json()
+                description = error_data.get('error_description', '')
                 print(f"[X] Error: {error_data.get('error', 'Unknown')}")
-                print(f"[X] Description: {error_data.get('error_description', 'No description')}")
-            except:
+                print(f"[X] Description: {description or 'No description'}")
+            except ValueError:
+                description = response.text
                 print(f"[X] Response: {response.text}")
+
+            # AADSTS700082 carries the exact issue date, which pins the
+            # 90-day deadline precisely. Record it so the alert can say
+            # when the token died rather than guessing.
+            issued_hint = None
+            match = re.search(r'The token was issued on (\d{4}-\d{2}-\d{2})', description)
+            if match:
+                issued_hint = match.group(1)
+                print(f"[X] That token was minted on {issued_hint} and reached its 90-day limit.")
+                print("[X] Mint a new one with get_refresh_token.py, see TOKEN_RENEWAL.md.")
+
+            reason = description.split(' Trace ID:')[0].strip() or (
+                'HTTP %s from the token endpoint' % response.status_code)
+            token_status.record_failure(reason, issued_hint)
 
             response.raise_for_status()
 
         token_data = response.json()
 
-        if 'refresh_token' in token_data:
-            new_refresh = token_data['refresh_token']
-            print("[!] New refresh token issued!")
-            print(f"[!] UPDATE GitHub Secret REFRESH_TOKEN with:\n{new_refresh}\n")
+        # Entra returns a fresh refresh token here. It is deliberately NOT
+        # printed or saved: this repository is public, and a printed token is
+        # a usable credential. Redeeming it would not help anyway, because the
+        # 90-day deadline belongs to the token stored in the secret.
 
-            with open('NEW_REFRESH_TOKEN.txt', 'w', encoding='utf-8') as f:
-                f.write(f"New refresh token issued: {datetime.now()}\n\n")
-                f.write(f"{new_refresh}\n\n")
-                f.write("ACTION REQUIRED:\n")
-                f.write("Update GitHub Secret 'REFRESH_TOKEN' with the value above\n")
-            print("[*] New token also saved to: NEW_REFRESH_TOKEN.txt")
-
+        status = token_status.record_success(refresh_token)
         print("[+] Access token obtained successfully")
+        print(f"[*] {token_status.describe(status)}")
+        if status.get('rotated_since_last_run'):
+            print("[*] REFRESH_TOKEN changed since the last run, deadline reset.")
+
         return token_data['access_token']
 
     except requests.exceptions.HTTPError as e:
