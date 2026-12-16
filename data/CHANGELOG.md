@@ -1,6 +1,14 @@
 # File Download Changelog
 
 This file tracks all file downloads and updates.
+## 20261216_183940
+**Date:** 2026-12-16 18:39:40 UTC  
+**File:** CARTA Fellows Demographics (`Cohort_1_10_Demographics_latest.xlsx`)  
+**Status:** Updated
+## 20261216_183936
+**Date:** 2026-12-16 18:39:36 UTC  
+**File:** PhD Fellows Status Report (`Active_fellows_PhD_status_latest.xlsx`)  
+**Status:** Updated
 ## 20261215_104015
 **Date:** 2026-12-15 10:40:15 UTC  
 **File:** Fellow promotions, recognitions and awards DB (`Recognitions_latest.xlsx`)  
