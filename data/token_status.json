@@ -1,12 +1,12 @@
 {
-  "days_remaining": 89,
+  "days_remaining": 88,
   "expires": "2027-03-15",
   "fingerprint": "d5bd55b9cf3d",
   "first_seen": "2026-12-15",
   "issued": "2026-12-15",
   "issued_is_estimate": true,
-  "last_checked": "2026-12-16",
-  "last_success": "2026-12-16",
+  "last_checked": "2026-12-17",
+  "last_success": "2026-12-17",
   "rotated_since_last_run": false,
   "state": "ok"
 }
